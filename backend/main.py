@@ -38,9 +38,9 @@ async def db_patch(letter_id: int, data: dict):
     return r.json()
 
 def is_open(item: dict) -> bool:
- day = datetime.strptime(item['open_date'], '%Y-%m-%d').date()
- ow = datetime.now(TZ)
-    return day.__lt__( ow.date()) or (day == now.date() and ow.hour.__ge__(12))
+    day = datetime.strptime(item['open_date'], '%Y-%m-%d').date()
+    now = datetime.now(TZ)
+    return day.__lt__(now.date()) or (day == now.date() and now.hour.__ge__(12))
 
 async def tg(method: str, payload: dict):
     if not BOT_TOKEN: raise RuntimeError('BOT_TOKEN is not configured')
