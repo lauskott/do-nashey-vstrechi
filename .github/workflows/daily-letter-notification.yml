@@ -1,1 +1,90 @@
 
+name: Daily letter notification
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      test_mode:
+        description: "Send a test message"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Send Telegram notification
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_ID: ${{ secrets.ADMIN_ID }}
+          TEST_MODE: ${{ github.event.inputs.test_mode }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from datetime import datetime, timezone, timedelta
+
+          token = os.environ.get("BOT_TOKEN", "").strip()
+          admin_id = os.environ.get("ADMIN_ID", "").strip()
+
+          if not token or not admin_id:
+              raise SystemExit("Missing BOT_TOKEN or ADMIN_ID")
+
+          if os.environ.get("TEST_MODE", "").lower() == "true":
+              message = "🧪 Тестовое уведомление! GitHub Actions успешно подключён к Telegram. ❤️"
+          else:
+              today = (datetime.now(timezone.utc) + timedelta(hours=10)).date().isoformat()
+
+              if not ("2026-12-28" <= today <= "2027-01-14"):
+                  print("Outside campaign dates")
+                  raise SystemExit(0)
+
+              with open("letters.json", encoding="utf-8") as f:
+                  letters = json.load(f)
+
+              letter = next(
+                  (x for x in letters if x.get("open_date") == today),
+                  None
+              )
+
+              if not letter:
+                  print("No letter today")
+                  raise SystemExit(0)
+
+              number = letter.get("id", "?")
+              title = letter.get("title") or f"письмо №{number}"
+
+              if today == "2027-01-14":
+                  message = f"❤️ Сегодня открылось последнее, 18-е письмо — «{title}». История дошла до нашей встречи! ❤️"
+              else:
+                  message = f"❤️ Сегодня для Ксюши открылось письмо №{number} — «{title}»."
+
+          payload = json.dumps({
+              "chat_id": int(admin_id),
+              "text": message
+          }).encode("utf-8")
+
+          request = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST"
+          )
+
+          with urllib.request.urlopen(request, timeout=20) as response:
+              result = json.loads(response.read().decode("utf-8"))
+
+          if not result.get("ok"):
+              raise SystemExit(str(result))
+
+          print("Notification sent")
+          PY
