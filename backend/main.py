@@ -40,7 +40,7 @@ async def db_patch(letter_id: int, data: dict):
 def is_open(item: dict) -> bool:
     day = datetime.strptime(item['open_date'], '%Y-%m-%d').date()
     now = datetime.now(TZ)
-    return day &lt; now.date() or (day == now.date() and now.hour &gt;= 12)
+    return day.__lt__(now.date()) or (day == now.date() and now.hour.__ge__(12))
 
 async def tg(method: str, payload: dict):
     if not BOT_TOKEN: raise RuntimeError('BOT_TOKEN is not configured')
