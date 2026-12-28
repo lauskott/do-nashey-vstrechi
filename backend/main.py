@@ -71,17 +71,28 @@ def is_open(letter):
     od = letter.get('open_date', '')
     if not od:
         return False
+
     try:
         d = date.fromisoformat(od)
     except (ValueError, TypeError):
         return False
+
     now = datetime.now(TZ)
     today = now.date()
-    if d > today:
-        return False
+
+    # Первое письмо доступно сразу
+    if od == '2026-12-28':
+        return True
+
+    # Все письма за прошедшие дни открыты
+    if d < today:
+        return True
+
+    # Остальные письма открываются ежедневно в 12:00
     if d == today:
         return now.hour >= 12
-    return True
+
+    return False
 
 
 @app.get('/health')
