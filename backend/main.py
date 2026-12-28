@@ -225,6 +225,9 @@ async def handle_update(update):
     msg = update['message']
     cid = msg.get('chat', {}).get('id')
     text = msg.get('text', '').strip()
+    if text == '/start':
+        await tg_send(cid, 'Привет! ❤️ Я бот проекта «До нашей встречи». Напиши /admin для управления письмами.')
+        return
     if cid != ADMIN_ID:
         return
     if text == '/cancel':
