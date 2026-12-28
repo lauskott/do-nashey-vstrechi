@@ -26,32 +26,32 @@ def db_headers():
 
 async def db_get(params: dict | None = None):
     async with httpx.AsyncClient(timeout=20) as c:
-        r = await c.get(f'{SUPABASE_URL}/rest/v1/letters', headers=db_headers(), params=params or {'select':'*','order':'id.asc'})
-    r.raise_for_status()
+ r = await c.get(f'{SUPABASE_URL}/rest/v1/letters', headers=db_headers(), params=params or {'select':'*','order':'id.asc'})
+ r.raise_for_status()
     return r.json()
 
 async def db_patch(letter_id: int, data: dict):
-    h = db_headers(); h['Prefer'] = 'return=representation'
+ h = db_headers(); h['Prefer'] = 'return=representation'
     async with httpx.AsyncClient(timeout=20) as c:
-        r = await c.patch(f'{SUPABASE_URL}/rest/v1/letters', headers=h, params={'id':f'eq.{letter_id}'}, json=data)
-    r.raise_for_status()
+ r = await c.patch(f'{SUPABASE_URL}/rest/v1/letters', headers=h, params={'id':f'eq.{letter_id}'}, json=data)
+ r.raise_for_status()
     return r.json()
 
 def is_open(item: dict) -> bool:
-    day = datetime.strptime(item['open_date'], '%Y-%m-%d').date()
-    now = datetime.now(TZ)
-    return day.__lt__(now.date()) or (day == now.date() and now.hour.__ge__(12))
+ day = datetime.strptime(item['open_date'], '%Y-%m-%d').date()
+ ow = datetime.now(TZ)
+    return day.__lt__( ow.date()) or (day == now.date() and ow.hour.__ge__(12))
 
 async def tg(method: str, payload: dict):
     if not BOT_TOKEN: raise RuntimeError('BOT_TOKEN is not configured')
     async with httpx.AsyncClient(timeout=25) as c:
-        r = await c.post(f'https://api.telegram.org/bot{BOT_TOKEN}/{method}', json=payload)
-    r.raise_for_status(); data = r.json()
+ r = await c.post(f'https://api.telegram.org/bot{BOT_TOKEN}/{method}', json=payload)
+ r.raise_for_status(); data = r.json()
     if not data.get('ok'): raise RuntimeError(data.get('description', 'Telegram API error'))
     return data.get('result')
 
 async def send(chat_id: int, message: str, keyboard=None):
-    p: dict[str, Any] = {'chat_id':chat_id, 'text':message}
+ p: dict[str, Any] = {'chat_id':chat_id, 'text':message}
     if keyboard is not None: p['reply_markup'] = {'inline_keyboard':keyboard}
     await tg('sendMessage', p)
 
@@ -60,20 +60,20 @@ async def health(): return {'ok':True, 'service':'do-nashey-vstrechi'}
 
 @app.get('/api/letters')
 async def public_letters():
-    items = await db_get({'select':'id,open_date,title,content,published','order':'id.asc'})
+ items = await db_get({'select':'id,open_date,title,content,published','order':'id.asc'})
     return [{'id':x['id'], 'open_date':x['open_date'], 'title':x['title'] if is_open(x) else None, 'content':x['content'] if is_open(x) else None, 'published':x.get('published',True), 'is_open':is_open(x)} for x in items]
 
 async def admin_panel(chat_id: int):
-    items = await db_get({'select':'id,open_date,title','order':'id.asc'})
-    rows = [[{'text':f"✉️ {x['id']}. {x['title']} ({x['open_date']})", 'callback_data':f"edit:{x['id']}"}] for x in items if not is_open(x)]
+ items = await db_get({'select':'id,open_date,title','order':'id.asc'})
+ rows = [[{'text':f"✉️ {x['id']}. {x['title']} ({x['open_date']})", 'callback_data':f"edit:{x['id']}"}] for x in items if not is_open(x)]
     await send(chat_id, 'Выбери закрытое письмо для редактирования. Открытые письма неизменяемы ❤️', rows or [[{'text':'Все письма уже открыты','callback_data':'noop'}]])
 
 @app.post('/telegram/webhook')
 async def webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(default=None)):
     if not WEBHOOK_SECRET or x_telegram_bot_api_secret_token != WEBHOOK_SECRET: raise HTTPException(403, 'Invalid webhook secret')
-    update = await request.json(); msg = update.get('message')
+ update = await request.json(); msg = update.get('message')
     if msg:
-        chat_id = msg['chat']['id']; user_id = msg['from']['id']; text = (msg.get('text') or '').strip()
+ chat_id = msg['chat']['id']; user_id = msg['from']['id']; text = (msg.get('text') or '').strip()
         if user_id != ADMIN_ID:
             if text.startswith('/start'): await send(chat_id, 'Привет, Зайка! ❤️ Твои письма ждут тебя на сайте.')
             return {'ok':True}
